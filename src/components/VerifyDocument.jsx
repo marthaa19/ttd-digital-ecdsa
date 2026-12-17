@@ -3,13 +3,16 @@ import { verifyDocument } from '../lib/crypto.js'
 import { loadDirectory } from '../lib/directory.js'
 import { b64urlToHex, publicFromPrivate } from '../lib/keys.js'
 import { Field, CopyButton } from './Field.jsx'
+import FileDrop from './FileDrop.jsx'
+import Pipeline from './Pipeline.jsx'
+import Stamp from './Stamp.jsx'
 
 // Tampilkan string hex; karakter yang berbeda dari pasangannya diberi warna
 function HashDiff({ text, other }) {
   return (
-    <span>
+    <span className="hash">
       {[...text].map((ch, i) => (
-        <span key={i} className={ch !== other[i] ? 'diff' : ''}>
+        <span key={i} className={(ch !== other[i] ? 'diff' : '') + (i % 8 === 7 ? ' gap' : '')}>
           {ch}
         </span>
       ))}
@@ -127,129 +130,174 @@ export default function VerifyDocument() {
 
   const diff = result ? countDiff(result.signedHash, result.computedHash) : 0
 
+  const stages = [
+    { label: 'Dokumen diterima', sub: docFile ? docFile.name : undefined, state: docFile ? 'done' : 'idle' },
+    {
+      label: 'Hash ulang e′',
+      sub: result ? (result.hashMatches ? 'Sama dengan hash awal' : `${diff} dari 64 karakter berubah`) : undefined,
+      state: result ? (result.hashMatches ? 'ok' : 'bad') : docFile && sigFile ? 'ready' : 'idle',
+    },
+    {
+      label: 'Cek v = r',
+      sub: result ? (result.valid ? 'Terpenuhi' : 'Tidak terpenuhi') : sigFile ? 'Berkas tanda tangan dimuat' : 'Butuh tanda tangan',
+      state: result ? (result.valid ? 'ok' : 'bad') : 'idle',
+    },
+    { label: 'Putusan', sub: result ? (result.valid ? 'Valid' : 'Tidak valid') : undefined, state: result ? (result.valid ? 'ok' : 'bad') : 'idle' },
+  ]
+
   return (
-    <section className="card">
-      <h2>3. Verifikasi Dokumen (Sisi Bob)</h2>
-      <p className="hint">
-        ECDSA <strong>tidak mendekripsi</strong> tanda tangan untuk memunculkan kembali hash asli.
-        Verifikasi menghitung ulang hash dokumen (<strong>e′</strong>), lalu memeriksa apakah{' '}
-        <strong>v = r</strong> memakai tanda tangan (r, s) dan kunci publik pengirim (Q).
-      </p>
+    <section className="module">
+      <header className="module-head">
+        <h2>Verifikasi dokumen</h2>
+        <p>
+          ECDSA <strong>tidak mendekripsi</strong> tanda tangan untuk memunculkan kembali hash asli.
+          Verifikasi menghitung ulang hash dokumen (<strong>e′</strong>), lalu memeriksa apakah{' '}
+          <strong>v = r</strong> memakai tanda tangan (r, s) dan kunci publik pengirim (Q).
+        </p>
+      </header>
 
-      <label>
-        Dokumen yang diterima
-        <input type="file" accept=".pdf,.docx,.txt,image/*" onChange={handleDocFile} />
-      </label>
+      <Pipeline stages={stages} label="Alur verifikasi" />
 
-      <label>
-        Berkas tanda tangan (.sig.json)
-        <input type="file" accept=".json,.sig" onChange={handleSigFile} />
-      </label>
-      {sigName && <p className="notice">Berkas tanda tangan dimuat: {sigName}</p>}
-
-      <strong>Kunci publik pengirim</strong>
-      <div className="radio-row">
-        <label>
-          <input
-            type="radio"
-            checked={keySource === 'directory'}
-            onChange={() => { setKeySource('directory'); resetResult() }}
+      <div className="module-grid">
+        <div className="panel form-col">
+          <FileDrop
+            label="Dokumen yang diterima"
+            accept=".pdf,.docx,.txt,image/*"
+            onChange={handleDocFile}
+            fileName={docFile?.name}
+            empty="PDF, DOCX, gambar, atau TXT"
           />
-          Pilih dari direktori
-        </label>
-        <label>
-          <input
-            type="radio"
-            checked={keySource === 'upload'}
-            onChange={() => { setKeySource('upload'); resetResult() }}
+
+          <FileDrop
+            label="Berkas tanda tangan"
+            accept=".json,.sig"
+            onChange={handleSigFile}
+            fileName={sigName}
+            empty="Berkas .sig.json dari pengirim"
           />
-          Unggah berkas
-        </label>
+
+          <fieldset className="source">
+            <legend>Kunci publik pengirim</legend>
+            <div className="segmented">
+              <label>
+                <input
+                  type="radio"
+                  name="key-source"
+                  checked={keySource === 'directory'}
+                  onChange={() => { setKeySource('directory'); resetResult() }}
+                />
+                <span>Dari direktori</span>
+              </label>
+              <label>
+                <input
+                  type="radio"
+                  name="key-source"
+                  checked={keySource === 'upload'}
+                  onChange={() => { setKeySource('upload'); resetResult() }}
+                />
+                <span>Unggah berkas</span>
+              </label>
+            </div>
+
+            {keySource === 'directory' ? (
+              <label className="text-field">
+                <span className="sr-only">Pemilik kunci</span>
+                <select
+                  value={selectedId}
+                  onFocus={() => setDirectory(loadDirectory())}
+                  onChange={e => { setSelectedId(e.target.value); resetResult() }}
+                >
+                  <option value="">Pilih pemilik kunci</option>
+                  {directory.map(k => (
+                    <option key={k.id} value={k.id}>
+                      {k.owner} ({new Date(k.publishedAt).toLocaleString('id-ID')})
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ) : (
+              <FileDrop
+                label="Kunci publik"
+                accept=".json"
+                onChange={handleKeyFile}
+                fileName={uploadedKeyName}
+                empty="Berkas -public.jwk.json"
+              />
+            )}
+          </fieldset>
+
+          <button className="btn btn-primary" onClick={handleVerify} disabled={loading}>
+            {loading ? 'Memverifikasi...' : 'Verifikasi dokumen'}
+          </button>
+
+          {error && <p className="alert alert-error" role="alert">{error}</p>}
+        </div>
+
+        <div className="out-col">
+          {result ? (
+            <>
+              <div className={result.valid ? 'verdict verdict-valid' : 'verdict verdict-invalid'} role="status">
+                <Stamp valid={result.valid} />
+                <div className="verdict-text">
+                  <h3>{result.valid ? 'Dokumen asli dan utuh' : 'Dokumen dimodifikasi atau tanda tangan palsu'}</h3>
+                  <p>{reasonText(result)}</p>
+                </div>
+              </div>
+
+              <div className="panel">
+                <h3>Perbandingan hash SHA-256</h3>
+                <dl className="inspect">
+                  <dt>Hash saat penandatanganan (dari berkas tanda tangan)</dt>
+                  <dd className="cell">
+                    <span className="cell-value">
+                      <HashDiff text={result.signedHash} other={result.computedHash} />
+                    </span>
+                    <CopyButton text={result.signedHash} />
+                  </dd>
+                  <dt>Hash dokumen yang dihitung ulang (e′)</dt>
+                  <dd className="cell">
+                    <span className="cell-value">
+                      <HashDiff text={result.computedHash} other={result.signedHash} />
+                    </span>
+                    <CopyButton text={result.computedHash} />
+                  </dd>
+                  <Field
+                    label="Hasil perbandingan"
+                    value={
+                      result.hashMatches
+                        ? 'Hash IDENTIK'
+                        : `Hash BERBEDA: ${diff} dari 64 karakter hex berubah (${Math.round((diff / 64) * 100)}%)`
+                    }
+                    copy={false}
+                  />
+                </dl>
+              </div>
+
+              <div className="panel">
+                <h3>Inspeksi komponen verifikasi</h3>
+                <dl className="inspect">
+                  <Field label="Tanda tangan r (hex)" value={sigFile.signature.r} />
+                  <Field label="Tanda tangan s (hex)" value={sigFile.signature.s} />
+                  <Field label="Kunci publik yang dipakai, Q.x (hex)" value={b64urlToHex(usedKey.x)} />
+                  <Field label="Kunci publik yang dipakai, Q.y (hex)" value={b64urlToHex(usedKey.y)} />
+                  <Field
+                    label="Algoritma"
+                    value={`${sigFile.algorithm} / ${sigFile.curve} / ${sigFile.hash}`}
+                    copy={false}
+                  />
+                  <Field label="Penandatangan" value={sigFile.signer ?? '-'} copy={false} />
+                  <Field label="Stempel waktu" value={sigFile.timestamp} copy={false} />
+                </dl>
+              </div>
+            </>
+          ) : (
+            <div className="panel panel-empty">
+              <h3>Belum ada putusan</h3>
+              <p>Pilih dokumen, berkas tanda tangan, dan kunci publik pengirim. Hasilnya muncul di sini sebagai cap valid atau tidak valid, lengkap dengan perbandingan hash.</p>
+            </div>
+          )}
+        </div>
       </div>
-
-      {keySource === 'directory' ? (
-        <label>
-          <select
-            value={selectedId}
-            onFocus={() => setDirectory(loadDirectory())}
-            onChange={e => { setSelectedId(e.target.value); resetResult() }}
-          >
-            <option value="">-- pilih pemilik kunci --</option>
-            {directory.map(k => (
-              <option key={k.id} value={k.id}>
-                {k.owner} ({new Date(k.publishedAt).toLocaleString('id-ID')})
-              </option>
-            ))}
-          </select>
-        </label>
-      ) : (
-        <>
-          <label>
-            Kunci publik (berkas .jwk.json)
-            <input type="file" accept=".json" onChange={handleKeyFile} />
-          </label>
-          {uploadedKeyName && <p className="notice">Kunci publik dimuat: {uploadedKeyName}</p>}
-        </>
-      )}
-
-      <button onClick={handleVerify} disabled={loading}>
-        {loading ? 'Memverifikasi...' : 'Verifikasi Dokumen'}
-      </button>
-
-      {error && <p className="warning">{error}</p>}
-
-      {result && (
-        <>
-          <div className={result.valid ? 'status status-valid' : 'status status-invalid'}>
-            {result.valid
-              ? 'VALID: Dokumen Asli & Utuh'
-              : 'TIDAK VALID: Dokumen Telah Dimodifikasi / Tanda Tangan Palsu'}
-            <small>{reasonText(result)}</small>
-          </div>
-
-          <h3>Perbandingan Hash SHA-256</h3>
-          <dl className="inspect">
-            <dt>Hash saat penandatanganan (dari berkas tanda tangan)</dt>
-            <dd className="field">
-              <span className="field-value">
-                <HashDiff text={result.signedHash} other={result.computedHash} />
-              </span>
-              <CopyButton text={result.signedHash} />
-            </dd>
-            <dt>Hash dokumen yang dihitung ulang (e′)</dt>
-            <dd className="field">
-              <span className="field-value">
-                <HashDiff text={result.computedHash} other={result.signedHash} />
-              </span>
-              <CopyButton text={result.computedHash} />
-            </dd>
-            <Field
-              label="Hasil perbandingan"
-              value={
-                result.hashMatches
-                  ? 'Hash IDENTIK'
-                  : `Hash BERBEDA: ${diff} dari 64 karakter hex berubah (${Math.round((diff / 64) * 100)}%)`
-              }
-              copy={false}
-            />
-          </dl>
-
-          <h3>Panel Inspeksi: Komponen Verifikasi</h3>
-          <dl className="inspect">
-            <Field label="Tanda tangan r (hex)" value={sigFile.signature.r} />
-            <Field label="Tanda tangan s (hex)" value={sigFile.signature.s} />
-            <Field label="Kunci publik yang dipakai, Q.x (hex)" value={b64urlToHex(usedKey.x)} />
-            <Field label="Kunci publik yang dipakai, Q.y (hex)" value={b64urlToHex(usedKey.y)} />
-            <Field
-              label="Algoritma"
-              value={`${sigFile.algorithm} / ${sigFile.curve} / ${sigFile.hash}`}
-              copy={false}
-            />
-            <Field label="Penandatangan" value={sigFile.signer ?? '-'} copy={false} />
-            <Field label="Stempel waktu" value={sigFile.timestamp} copy={false} />
-          </dl>
-        </>
-      )}
     </section>
   )
 }

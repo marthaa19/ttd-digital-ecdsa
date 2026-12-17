@@ -6,16 +6,16 @@ Aplikasi web untuk menandatangani dan memverifikasi dokumen digital menggunakan 
 
 ## Tautan
 
-- **Aplikasi (deployed):** ISI_LINK_APLIKASI_DI_SINI
+- **Aplikasi (deployed):** https://ttd-digital-ecdsa-alpha.vercel.app/
+- **Repositori kode sumber:** https://github.com/marthaa19/ttd-digital-ecdsa
 - **Video demo:** ISI_LINK_YOUTUBE_UNLISTED_DI_SINI
 
 ## Anggota Kelompok
 
 | Nama | NIM |
 |---|---|
-| Martha Saulina Nababan | 11S24006|
+| Martha Saulina Nababan | 11S24006 |
 | Miftahul Jannah Siregar | 11S24007 |
-
 
 ## Fitur
 
@@ -49,8 +49,8 @@ Prasyarat: **Node.js versi 18 atau lebih baru**.
 
 ```bash
 # 1. Salin repositori
-git clone ISI_URL_REPOSITORI_DI_SINI
-cd NAMA_FOLDER_REPOSITORI
+git clone https://github.com/marthaa19/ttd-digital-ecdsa.git
+cd ttd-digital-ecdsa
 
 # 2. Pasang dependensi
 npm install

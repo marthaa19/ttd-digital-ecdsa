@@ -15,8 +15,8 @@ export function CopyButton({ text }) {
   }
 
   return (
-    <button type="button" className="copy-btn" onClick={handleCopy}>
-      {copied ? 'Disalin!' : 'Salin'}
+    <button type="button" className="copy" onClick={handleCopy} aria-live="polite">
+      {copied ? 'Disalin' : 'Salin'}
     </button>
   )
 }
@@ -26,8 +26,8 @@ export function Field({ label, value, copy = true, block = false }) {
   return (
     <>
       <dt>{label}</dt>
-      <dd className="field">
-        {block ? <pre>{value}</pre> : <span className="field-value">{value}</span>}
+      <dd className="cell">
+        {block ? <pre>{value}</pre> : <span className="cell-value">{value}</span>}
         {copy && <CopyButton text={value} />}
       </dd>
     </>

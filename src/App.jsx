@@ -2,45 +2,63 @@ import { useState } from 'react'
 import KeyGenerator from './components/KeyGenerator.jsx'
 import SignDocument from './components/SignDocument.jsx'
 import VerifyDocument from './components/VerifyDocument.jsx'
+import SealMark from './components/SealMark.jsx'
 
 const TABS = [
-  { id: 'kunci', label: '1. Kunci' },
-  { id: 'tanda-tangan', label: '2. Tanda Tangan' },
-  { id: 'verifikasi', label: '3. Verifikasi' },
+  { id: 'kunci', label: 'Kunci', desc: 'Bangkitkan pasangan kunci' },
+  { id: 'tanda-tangan', label: 'Tanda Tangan', desc: 'Tandatangani dokumen' },
+  { id: 'verifikasi', label: 'Verifikasi', desc: 'Periksa keaslian dokumen' },
 ]
 
 export default function App() {
   const [tab, setTab] = useState('kunci')
 
   return (
-    <main className="container">
-      <h1>Tanda Tangan Digital Dokumen</h1>
-      <p className="muted">SHA-256 + ECDSA (NIST P-256), berjalan sepenuhnya di browser</p>
+    <div className="shell">
+      <aside className="rail">
+        <div className="brand">
+          <SealMark />
+          <div>
+            <strong>Tanda Tangan Digital</strong>
+            <span>SHA-256 dan ECDSA P-256</span>
+          </div>
+        </div>
 
-      <nav className="tabs" role="tablist">
-        {TABS.map(t => (
-          <button
-            key={t.id}
-            role="tab"
-            aria-selected={tab === t.id}
-            className={tab === t.id ? 'tab active' : 'tab'}
-            onClick={() => setTab(t.id)}
-          >
-            {t.label}
-          </button>
-        ))}
-      </nav>
+        <nav className="steps" role="tablist" aria-label="Langkah penggunaan">
+          {TABS.map((t, i) => (
+            <button
+              key={t.id}
+              role="tab"
+              aria-selected={tab === t.id}
+              className={tab === t.id ? 'step active' : 'step'}
+              onClick={() => setTab(t.id)}
+            >
+              <span className="step-n">{i + 1}</span>
+              <span className="step-text">
+                <b>{t.label}</b>
+                <small>{t.desc}</small>
+              </span>
+            </button>
+          ))}
+        </nav>
 
-      {/* Semua modul tetap dimuat agar isinya tidak hilang saat pindah tab */}
-      <div hidden={tab !== 'kunci'}>
-        <KeyGenerator />
-      </div>
-      <div hidden={tab !== 'tanda-tangan'}>
-        <SignDocument />
-      </div>
-      <div hidden={tab !== 'verifikasi'}>
-        <VerifyDocument />
-      </div>
-    </main>
+        <p className="rail-note">
+          Semua perhitungan berjalan di browser kamu. Kunci privat tidak pernah dikirim ke server.
+        </p>
+      </aside>
+
+      <main className="stage">
+        {/* Semua modul tetap dimuat agar isinya tidak hilang saat pindah tab */}
+        <div hidden={tab !== 'kunci'}>
+          <KeyGenerator />
+        </div>
+        <div hidden={tab !== 'tanda-tangan'}>
+          <SignDocument />
+        </div>
+        <div hidden={tab !== 'verifikasi'}>
+          <VerifyDocument />
+        </div>
+      </main>
+    </div>
   )
 }
